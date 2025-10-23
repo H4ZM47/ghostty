@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ghostty": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/mcp-ghostty/build/index.js"]
+    }
+  }
+}
