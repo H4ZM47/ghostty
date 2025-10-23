@@ -25,22 +25,31 @@ export class GhosttyController {
       const args: string[] = [];
 
       if (workingDirectory) {
-        args.push('--working-directory', workingDirectory);
+        args.push(`--working-directory=${workingDirectory}`);
       }
 
-      // Add command to execute
-      args.push('--command', command);
+      // Add command to execute using -e flag
+      // Wrap the command in sh -c to ensure proper shell interpretation
+      args.push('-e');
+      args.push('sh');
+      args.push('-c');
+      args.push(command);
 
       // Execute ghostty
-      const ghosttyPath = await this.findGhosttyExecutable();
-      const fullCommand = `"${ghosttyPath}" ${args.map(arg =>
-        arg.includes(' ') ? `"${arg}"` : arg
-      ).join(' ')}`;
-
-      const execEnv = { ...process.env, ...env };
-      const { stdout, stderr } = await execAsync(fullCommand, { env: execEnv });
-
-      return `Command executed successfully${stdout ? `\n${stdout}` : ''}${stderr ? `\nWarnings: ${stderr}` : ''}`;
+      if (this.platform === 'darwin') {
+        // macOS: Use open command
+        const fullCommand = `open -na Ghostty.app --args ${args.join(' ')}`;
+        const execEnv = { ...process.env, ...env };
+        const { stdout, stderr } = await execAsync(fullCommand, { env: execEnv });
+        return `Command executed successfully${stdout ? `\n${stdout}` : ''}${stderr ? `\nWarnings: ${stderr}` : ''}`;
+      } else {
+        // Linux: Use ghostty executable directly
+        const ghosttyPath = await this.findGhosttyExecutable();
+        const fullCommand = `"${ghosttyPath}" ${args.join(' ')}`;
+        const execEnv = { ...process.env, ...env };
+        const { stdout, stderr } = await execAsync(fullCommand, { env: execEnv });
+        return `Command executed successfully${stdout ? `\n${stdout}` : ''}${stderr ? `\nWarnings: ${stderr}` : ''}`;
+      }
     } catch (error) {
       throw new Error(`Failed to execute command: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -80,19 +89,30 @@ export class GhosttyController {
    */
   async createWindow(command?: string, workingDirectory?: string): Promise<string> {
     try {
-      const ghosttyPath = await this.findGhosttyExecutable();
       const args: string[] = [];
 
       if (workingDirectory) {
-        args.push('--working-directory', workingDirectory);
+        args.push(`--working-directory=${workingDirectory}`);
       }
 
       if (command) {
-        args.push('--command', command);
+        // Wrap the command in sh -c to ensure proper shell interpretation
+        args.push('-e');
+        args.push('sh');
+        args.push('-c');
+        args.push(command);
       }
 
-      const fullCommand = `"${ghosttyPath}" ${args.join(' ')}`;
-      await execAsync(fullCommand);
+      if (this.platform === 'darwin') {
+        // macOS: Use open command
+        const fullCommand = `open -na Ghostty.app${args.length > 0 ? ' --args ' + args.join(' ') : ''}`;
+        await execAsync(fullCommand);
+      } else {
+        // Linux: Use ghostty executable directly
+        const ghosttyPath = await this.findGhosttyExecutable();
+        const fullCommand = `"${ghosttyPath}" ${args.join(' ')}`;
+        await execAsync(fullCommand);
+      }
 
       return `New Ghostty window created${command ? ` with command: ${command}` : ''}`;
     } catch (error) {
